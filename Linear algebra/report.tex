@@ -1,0 +1,900 @@
+% !TeX program = xelatex
+% Сборка из папки лабораторной: xelatex report.tex (два раза).
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+\newfontfamily\cyrillicfonttt[Script=Default]{Courier New}
+\usepackage{amsmath,amssymb,graphicx,array,multirow,needspace}
+\setcounter{MaxMatrixCols}{14}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor,listings}
+\usepackage[unicode,hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\taskhead}[1]{\par\needspace{5\baselineskip}\textbf{#1}\par\nopagebreak\relax}
+% Сохранять ASCII-дефис U+002D при копировании кода из PDF.
+\lstset{literate={-}{{\char45}}1}
+\lstdefinestyle{commands}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gray!10},
+  frame=single,framerule=0pt,framesep=6pt,
+  xleftmargin=6pt,xrightmargin=6pt,
+  breaklines=true,columns=fullflexible,keepspaces=true,
+  showstringspaces=false
+}
+
+\begin{document}
+\sloppy
+\begin{titlepage}
+\vspace*{2cm}
+{\large\bfseries Отчёт по лабораторной работе\par}
+
+\textbf{По дисциплине:} Линейная алгебра и геометрия (1 семестр)
+
+\textbf{На тему:} Системы линейных уравнений, кривые второго порядка
+и векторное представление текстов
+
+\vspace{2cm}
+
+\textbf{Вариант № 5}
+
+\textbf{Выполнили} студенты гр. № [НОМЕР ГРУППЫ]:
+
+\textit{[Фамилия И.О., Фамилия И.О., Фамилия И.О.]}
+
+\textbf{Дата выполнения:} [дата]
+
+\vspace{1cm}
+\textbf{Цель работы}
+
+Применить методы линейной алгебры к практическим задачам: вычислить
+определитель приведением к треугольному виду, решить СЛАУ методом Крамера,
+найти координаты вектора в новом базисе, привести кривую второго порядка
+к каноническому виду заменой координат и реализовать поиск текстов
+по запросу через векторное представление TF-IDF и косинусную близость.
+Каждый результат получить аналитически и программно и сравнить.
+
+\vspace{0.8cm}
+\textbf{Условия выполнения}
+
+ОС: Windows 11. Python 3.13.6. NumPy 2.3.2. Сборка отчёта: XeLaTeX.
+\end{titlepage}
+
+\taskhead{Порядок выполнения}
+\begin{enumerate}
+\item[1.1] [Кратко: как вычислен определитель и чем проверен.]
+\item[1.2] [Кратко: решение СЛАУ методом Крамера, ошибки, невязка.]
+\item[1.3] [Кратко: координаты вектора в новом базисе, ошибки, невязка.]
+\item[2] [Кратко: приведение кривой к каноническому виду, проверка точек, рисунки.]
+\item[3.1--3.6] Вручную выполнены токенизация, построение словаря, вычисление TF,
+IDF, TF-IDF, косинусной близости и ранжирование; результаты сопоставлены с
+функциями \texttt{solution.py}. Выполнены дополнительные эксперименты и поиск
+по корпусу \texttt{data/documents.json}.
+\end{enumerate}
+Результаты оформлены в таблицах и на рисунках. Все вызовы функций на данных
+варианта собраны в \texttt{variant\_check.py}.
+
+\newpage
+
+\begingroup
+\setlength{\parskip}{4pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\textfloatsep}{8pt}
+\setlength{\intextsep}{8pt}
+% =====================================================================
+\section{Определители, СЛАУ и координаты вектора}
+
+% ---------------------------------------------------------------
+\subsection{Вычисление определителя}
+\taskhead{Исходные данные}
+Матрица варианта 5 (приложение А.1):
+\[
+A_5=\begin{pmatrix}0&5&1\\1&2&0\\2&1&6\end{pmatrix}.
+\]
+
+\taskhead{Аналитическое решение}
+Определитель вычисляется приведением матрицы к верхнетреугольному виду.
+Используются только перестановки строк (каждая меняет знак) и
+прибавление к строке другой строки, умноженной на число (определитель
+не меняется). Ведущая строка не нормируется.
+
+В первом столбце наибольший по модулю элемент $2$ стоит в третьей строке,
+поэтому переставим первую и третью строки (первая перестановка). Затем
+обнулим элемент под диагональю во второй строке с множителем
+$\alpha=\frac{1}{2}$:
+\[
+(1,\,2,\,0)-\frac{1}{2}(2,\,1,\,6)=\left(0,\,\frac{3}{2},\,-3\right),
+\]
+\[
+A_5\xrightarrow{R_1\leftrightarrow R_3}
+\begin{pmatrix}2&1&6\\1&2&0\\0&5&1\end{pmatrix}
+\xrightarrow{R_2\gets R_2-\frac12R_1}
+\begin{pmatrix}2&1&6\\0&\frac32&-3\\0&5&1\end{pmatrix}.
+\]
+Во втором столбце ведущий элемент выбирается среди второй и третьей
+строк: $|5|>\left|\frac{3}{2}\right|$. Переставим их (вторая перестановка)
+и обнулим элемент под диагональю с множителем
+$\alpha=\frac{3/2}{5}=\frac{3}{10}$:
+\[
+\left(0,\,\frac{3}{2},\,-3\right)-\frac{3}{10}(0,\,5,\,1)
+=\left(0,\,0,\,-\frac{33}{10}\right),
+\]
+\[
+\begin{pmatrix}2&1&6\\0&\frac32&-3\\0&5&1\end{pmatrix}
+\xrightarrow{R_2\leftrightarrow R_3}
+\begin{pmatrix}2&1&6\\0&5&1\\0&\frac32&-3\end{pmatrix},
+\]
+\[
+\begin{pmatrix}2&1&6\\0&5&1\\0&\frac32&-3\end{pmatrix}
+\xrightarrow{R_3\gets R_3-\frac{3}{10}R_2}
+U=\begin{pmatrix}2&1&6\\0&5&1\\0&0&-\frac{33}{10}\end{pmatrix}.
+\]
+Выполнено $m=2$ перестановки, произведение диагональных элементов $U$
+равно $2\cdot5\cdot\left(-\frac{33}{10}\right)=-33$. Следовательно,
+\[
+z=\det A_5=(-1)^2\cdot2\cdot5\cdot\left(-\frac{33}{10}\right)=-33.
+\]
+Проверка разложением по первой строке:
+$0\cdot(12-0)-5\cdot(6-0)+1\cdot(1-4)=-30-3=-33$.
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+from solution import determinant
+
+A5 = [[0, 5, 1], [1, 2, 0], [2, 1, 6]]
+print(determinant(A5))  # -33.0
+\end{lstlisting}
+Программа вернула $\widehat z=-33.0$. Ошибки:
+\[
+\Delta=|\widehat z-z|=|-33-(-33)|=0,\qquad
+\delta=\frac{\Delta}{|z|}=\frac{0}{33}=0.
+\]
+\begin{table}[htbp]
+\centering
+\caption{Сравнение аналитического и программного определителей}
+\label{tab:det}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+$\det A_5$ & $-33$ & $-33.000000$ & $0$ & $0$\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Аналитический и программный определители совпали: погрешности
+округления промежуточных дробей при перемножении диагональных
+элементов взаимно компенсировались, и результат получился ровно
+$-33$. Абсолютная ошибка меньше $10^{-8}$.
+Невязка для задачи вычисления определителя не определяется.
+
+% ---------------------------------------------------------------
+\subsection{Решение системы методом Крамера}
+\taskhead{Исходные данные}
+Матрица и правая часть варианта 5 (приложение А.2):
+\[
+B_5=\begin{pmatrix}7&1&0\\1&8&1\\0&1&9\end{pmatrix},\qquad
+b_5=\begin{pmatrix}8\\8\\-8\end{pmatrix},\qquad
+\begin{cases}7x_1+x_2=8,\\x_1+8x_2+x_3=8,\\x_2+9x_3=-8.\end{cases}
+\]
+
+\taskhead{Аналитическое решение}
+Основной определитель (разложение по первой строке):
+\[
+\det B_5=7\begin{vmatrix}8&1\\1&9\end{vmatrix}
+-1\begin{vmatrix}1&1\\0&9\end{vmatrix}
+=7\cdot71-1\cdot9=488\neq0,
+\]
+поэтому система имеет единственное решение. Для каждой неизвестной
+заменяем соответствующий столбец \emph{исходной} матрицы на $b_5$:
+\[
+\det B_{5,1}=\begin{vmatrix}8&1&0\\8&8&1\\-8&1&9\end{vmatrix}
+=8\cdot(72-1)-1\cdot(72+8)=568-80=488,
+\]
+\[
+\det B_{5,2}=\begin{vmatrix}7&8&0\\1&8&1\\0&-8&9\end{vmatrix}
+=7\cdot(72+8)-8\cdot(9-0)=560-72=488,
+\]
+\[
+\det B_{5,3}=\begin{vmatrix}7&1&8\\1&8&8\\0&1&-8\end{vmatrix}
+=7\cdot(-64-8)-1\cdot(-8-0)+8\cdot(1-0)=-504+8+8=-488.
+\]
+По формулам Крамера:
+\[
+x_1=\frac{\det B_{5,1}}{\det B_5}=\frac{488}{488}=1,\qquad
+x_2=\frac{\det B_{5,2}}{\det B_5}=\frac{488}{488}=1,\qquad
+x_3=\frac{\det B_{5,3}}{\det B_5}=\frac{-488}{488}=-1.
+\]
+Подстановка в систему: $7+1=8$, $1+8-1=8$, $1-9=-8$ — все уравнения
+выполнены, $x=(1,\,1,\,-1)^T$.
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+from solution import solve_cramer
+
+B5 = [[7, 1, 0], [1, 8, 1], [0, 1, 9]]
+b5 = [8, 8, -8]
+print(solve_cramer(B5, b5))
+# [0.9999999999999999, 1.0000000000000002, -1.0]
+\end{lstlisting}
+Покомпонентные отклонения от аналитического решения:
+$1.11\cdot10^{-16}$, $2.22\cdot10^{-16}$, $0$. Ошибки:
+\[
+\Delta=\max_i|\widehat x_i-x_i|\approx2.22\cdot10^{-16},\qquad
+\delta=\frac{\Delta}{\max_i|x_i|}=\frac{2.22\cdot10^{-16}}{1}
+\approx2.22\cdot10^{-16}.
+\]
+Невязка программного решения $r=B_5\widehat x-b_5$:
+\[
+r\approx\begin{pmatrix}-8.88\cdot10^{-16}\\1.78\cdot10^{-15}\\0\end{pmatrix},
+\qquad \max_i|r_i|\approx1.78\cdot10^{-15}.
+\]
+\begin{table}[htbp]
+\centering\small
+\caption{Сравнение аналитического и программного решений СЛАУ}
+\label{tab:cramer}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+$x_1$ & $1$ & $0.9999999999999999$ & $1.11\cdot10^{-16}$ & $1.11\cdot10^{-16}$\\\hline
+$x_2$ & $1$ & $1.0000000000000002$ & $2.22\cdot10^{-16}$ & $2.22\cdot10^{-16}$\\\hline
+$x_3$ & $-1$ & $-1.0000000000000000$ & $0$ & $0$\\\hline
+Вектор $x$ & --- & --- & $2.22\cdot10^{-16}$ & $2.22\cdot10^{-16}$\\\hline
+$\max_i|r_i|$ & $0$ & $1.78\cdot10^{-15}$ & $1.78\cdot10^{-15}$ & ---\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Программное решение совпадает с аналитическим $(1,\,1,\,-1)^T$ с
+точностью до ошибок округления порядка машинной точности
+($\approx2.2\cdot10^{-16}$); абсолютная ошибка много меньше $10^{-8}$.
+Ошибки возникают из-за деления на дробные ведущие элементы при
+вычислении определителей в арифметике с плавающей точкой. Невязка
+близка к нулю, то есть найденный вектор удовлетворяет всем трём
+уравнениям исходной системы.
+
+% ---------------------------------------------------------------
+\subsection{Координаты вектора в новом базисе}
+\taskhead{Исходные данные}
+Матрица базиса и вектор варианта 5 (приложение А.3):
+\[
+P_5=\begin{pmatrix}1&5\\1&6\end{pmatrix},\qquad
+x_5=\begin{pmatrix}14\\17\end{pmatrix}.
+\]
+Новые базисные векторы — столбцы матрицы:
+$p_1=(1,\,1)^T$, $p_2=(5,\,6)^T$.
+
+\taskhead{Аналитическое решение}
+Ищем разложение $x_5=c_1p_1+c_2p_2$:
+\[
+c_1\begin{pmatrix}1\\1\end{pmatrix}+c_2\begin{pmatrix}5\\6\end{pmatrix}
+=\begin{pmatrix}14\\17\end{pmatrix}
+\quad\Longleftrightarrow\quad
+P_5c=x_5
+\quad\Longleftrightarrow\quad
+\begin{cases}c_1+5c_2=14,\\c_1+6c_2=17.\end{cases}
+\]
+Решаем систему методом Крамера:
+\[
+\det P_5=\begin{vmatrix}1&5\\1&6\end{vmatrix}=6-5=1\neq0,
+\]
+следовательно, $p_1,p_2$ образуют базис.
+\[
+\det P_{5,1}=\begin{vmatrix}14&5\\17&6\end{vmatrix}=84-85=-1,\qquad
+\det P_{5,2}=\begin{vmatrix}1&14\\1&17\end{vmatrix}=17-14=3,
+\]
+\[
+c_1=\frac{-1}{1}=-1,\qquad c_2=\frac{3}{1}=3.
+\]
+Обратная проверка:
+\[
+P_5c=-1\begin{pmatrix}1\\1\end{pmatrix}+3\begin{pmatrix}5\\6\end{pmatrix}
+=\begin{pmatrix}-1+15\\-1+18\end{pmatrix}
+=\begin{pmatrix}14\\17\end{pmatrix}=x_5.
+\]
+Таким образом, $(14,\,17)^T$ — координаты вектора в стандартном базисе,
+а $(-1,\,3)^T$ — координаты того же вектора в базисе $p_1,p_2$.
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+from solution import change_coordinates
+
+P5 = [[1, 5], [1, 6]]
+X5 = [14, 17]
+print(change_coordinates(X5, P5))
+# [-0.9999999999999964, 3.0]
+\end{lstlisting}
+Ошибки относительно $c=(-1,\,3)^T$:
+\[
+\Delta=\max_i|\widehat c_i-c_i|\approx3.55\cdot10^{-15},\qquad
+\delta=\frac{\Delta}{\max_i|c_i|}=\frac{3.55\cdot10^{-15}}{3}
+\approx1.18\cdot10^{-15}.
+\]
+Невязка $r=P_5\widehat c-x_5$:
+\[
+r\approx\begin{pmatrix}3.55\cdot10^{-15}\\3.55\cdot10^{-15}\end{pmatrix},
+\qquad \max_i|r_i|\approx3.55\cdot10^{-15}.
+\]
+\begin{table}[htbp]
+\centering\small
+\caption{Сравнение аналитических и программных координат}
+\label{tab:coords}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+$c_1$ & $-1$ & $-0.9999999999999964$ & $3.55\cdot10^{-15}$ & $3.55\cdot10^{-15}$\\\hline
+$c_2$ & $3$ & $3.0000000000000000$ & $0$ & $0$\\\hline
+Вектор $c$ & --- & --- & $3.55\cdot10^{-15}$ & $1.18\cdot10^{-15}$\\\hline
+$\max_i|r_i|$ & $0$ & $3.55\cdot10^{-15}$ & $3.55\cdot10^{-15}$ & ---\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Найденные программой координаты совпадают с аналитическими
+$(-1,\,3)^T$ с ошибкой порядка $10^{-15}$, что много меньше $10^{-8}$.
+Невязка близка к нулю: по найденным координатам исходный вектор
+восстанавливается. Сам вектор при смене базиса не изменился — изменились
+только числа, которыми он записан.
+
+% ---------------------------------------------------------------
+\taskhead{Проверка реализации раздела 1}
+\begin{table}[htbp]
+\centering
+\caption{Результаты тестирования функций раздела 1}
+\label{tab:tests1}
+\small
+\begin{tabular}{|l|p{8.2cm}|l|c|}\hline
+Задача & Команда запуска & Статус & Пройдено\\\hline
+1.1 Определитель & \texttt{python run.py unittest determinant} & Успешно & 4 из 4\\\hline
+1.2 Метод Крамера & \texttt{python run.py unittest cramer} & Успешно & 3 из 3\\\hline
+1.3 Смена базиса & \texttt{python run.py unittest coordinates} & Успешно & 3 из 3\\\hline
+\end{tabular}
+\end{table}
+
+\clearpage
+% =====================================================================
+\section{Приведение кривой второго порядка к каноническому виду}
+
+\taskhead{Исходное уравнение и поворот координатных осей}
+Уравнение варианта 5 (приложение А.4):
+\[
+F(x,y)=4x^{2}-9y^{2}-16x-18y-29=0.
+\]
+Смешанного члена $xy$ нет, поэтому поворот координатных осей не требуется.
+
+\taskhead{Выделение квадратов и перенос начала координат}
+Сгруппируем слагаемые:
+\[
+(4x^{2}-16x)-(9y^{2}+18y)-29=0.
+\]
+Выделяем полные квадраты по каждой переменной:
+\begin{align*}
+4x^{2}-16x&=4(x^{2}-4x)=4\bigl((x-2)^{2}-4\bigr)=4(x-2)^{2}-16,\\
+9y^{2}+18y&=9(y^{2}+2y)=9\bigl((y+1)^{2}-1\bigr)=9(y+1)^{2}-9.
+\end{align*}
+Подставляем в уравнение:
+\[
+4(x-2)^{2}-16-9(y+1)^{2}+9-29=0
+\quad\Longrightarrow\quad
+4(x-2)^{2}-9(y+1)^{2}=36.
+\]
+После переноса постоянных слагаемых:
+\[
+\frac{(x-2)^{2}}{9}-\frac{(y+1)^{2}}{4}=1.
+\]
+Введём \(u=x-2\), \(v=y+1\). Каноническое уравнение:
+\[
+\frac{u^{2}}{3^{2}}-\frac{v^{2}}{2^{2}}=1.
+\]
+Прямой и обратный переходы между координатами имеют вид:
+\[
+\begin{cases}
+u=x-2,\\
+v=y+1,
+\end{cases}
+\qquad
+\begin{cases}
+x=u+2,\\
+y=v-1.
+\end{cases}
+\]
+Кривая является гиперболой с центром \(C=(2,-1)\); ветви расположены вдоль оси \(u\)
+(горизонтально), асимптоты \(v=\pm\frac{2}{3}u\). Эксцентриситет
+\(\varepsilon=\frac{\sqrt{13}}{3}\approx1{,}20185\).
+
+\taskhead{Проверка контрольных точек}
+Для точки \(A\): \((u,v)=(3,0)\) имеем \(\frac{9}{9}=1\), а исходные координаты
+равны \((5,-1)\). Подстановка даёт
+\[
+F(5,-1)=100-9-80+18-29=0.
+\]
+Для точки \(B\): \((u,v)=(-3,0)\) имеем \(\frac{9}{9}=1\), а исходные координаты
+равны \((-1,-1)\). Подстановка даёт
+\[
+F(-1,-1)=4-9+16+18-29=0.
+\]
+
+\taskhead{Графическая проверка}
+На рисунке~\ref{fig:canonical} представлена гипербола в канонических координатах,
+на рисунке~\ref{fig:original} --- в исходных. На обоих рисунках отмечены центр \(C\),
+действительные вершины (в их числе контрольные точки \(A\) и \(B\)), мнимые
+вершины, фокусы, асимптоты и дополнительные точки гиперболы. Масштаб по горизонтальной
+и вертикальной осям одинаковый.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/canonical_curve.png}
+\caption{Кривая в канонической системе координат $(u,v)$}
+\label{fig:canonical}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/original_curve.png}
+\caption{Кривая в исходной системе координат $(x,y)$}
+\label{fig:original}
+\end{minipage}
+\end{figure}
+
+\taskhead{Вывод}
+Графики согласуются с аналитическим решением: центр исходной кривой расположен
+в точке \((2,-1)\), после замены координат --- в начале координат. Действительная
+полуось направлена вдоль оси \(u\), мнимая --- вдоль оси \(v\).
+
+\clearpage
+% =====================================================================
+\section{TF-IDF и поиск английских текстов}
+Исходные данные варианта 5 (приложения А.5--А.6):
+\begin{itemize}
+\item $d_1$: A matrix contains rows and columns.
+\item $d_2$: A vector contains coordinates of a point.
+\item $d_3$: Students compare matrix rows and vector coordinates.
+\item $d_4$: Students write columns of a small matrix.
+\item $q$: matrix vector coordinates
+\item для задачи 3.5: $a=(2,0,1)^T$, $b=(1,0,2)^T$.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\subsection{Токенизация и словарь}
+\taskhead{Аналитическое решение}
+Текст приводится к нижнему регистру (\texttt{casefold()}), затем выделяются
+последовательности \texttt{[a-z]+}; точки и пробелы являются разделителями.
+Списки токенов приведены в таблице~\ref{tab:tokens}.
+\begin{table}[htbp]
+\centering
+\caption{Токены документов и запроса}
+\label{tab:tokens}
+\begin{tabular}{|l|l|c|}\hline
+Текст & Токены & $L$\\\hline
+$d_1$ & a, matrix, contains, rows, and, columns & 6\\
+$d_2$ & a, vector, contains, coordinates, of, a, point & 7\\
+$d_3$ & students, compare, matrix, rows, and, vector, coordinates & 7\\
+$d_4$ & students, write, columns, of, a, small, matrix & 7\\
+$q$   & matrix, vector, coordinates & 3\\\hline
+\end{tabular}
+\end{table}
+
+Словарь строится только по документам $d_1,\dots,d_4$: уникальные токены
+сортируются по алфавиту и нумеруются с нуля, $V=14$ (таблица~\ref{tab:vocab}).
+\begin{table}[htbp]
+\centering
+\caption{Словарь корпуса}
+\label{tab:vocab}
+\begin{tabular}{|r|l|r|l|r|l|}\hline
+0 & a & 5 & coordinates & 10 & small\\
+1 & and & 6 & matrix & 11 & students\\
+2 & columns & 7 & of & 12 & vector\\
+3 & compare & 8 & point & 13 & write\\
+4 & contains & 9 & rows & & \\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+print([tokenize(d) for d in docs5], tokenize(q5))
+print(build_vocabulary(docs5))
+# {'a': 0, 'and': 1, 'columns': 2, ..., 'vector': 12, 'write': 13}
+\end{lstlisting}
+Функция \texttt{tokenize} вернула для всех документов и запроса те же списки
+в том же порядке, \texttt{build\_vocabulary} --- словарь из 14 слов с теми же
+индексами. Итоги тестирования приведены в таблице~\ref{tab:tests}.
+
+\taskhead{Вывод}
+Списки токенов и словарь совпали с аналитическим разбором полностью:
+различий в словах, их порядке и индексах нет.
+
+% ---------------------------------------------------------------------
+\subsection{Частоты слов TF}
+\taskhead{Аналитическое решение}
+$\mathrm{TF}(t,d)=c(t,d)/L_d$. Абсолютные частоты $c(t,d)$ приведены в
+таблице~\ref{tab:counts} (столбцы --- слова в порядке словаря).
+\begin{table}[htbp]
+\centering
+\caption{Абсолютные частоты слов}
+\label{tab:counts}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|cccccccccccccc|c|}\hline
+ & a & and & col & cmp & cont & coord & matr & of & point & rows & small & stud & vect & write & $L$\\\hline
+$d_1$ & 1&1&1&0&1&0&1&0&0&1&0&0&0&0 & 6\\
+$d_2$ & 2&0&0&0&1&1&0&1&1&0&0&0&1&0 & 7\\
+$d_3$ & 0&1&0&1&0&1&1&0&0&1&0&1&1&0 & 7\\
+$d_4$ & 1&0&1&0&0&0&1&1&0&0&1&1&0&1 & 7\\
+$q$   & 0&0&0&0&0&1&1&0&0&0&0&0&1&0 & 3\\\hline
+\end{tabular}
+\end{table}
+
+Разделив каждую строку на $L$, получаем точные векторы TF:
+\begin{align*}
+\mathrm{TF}_{d_1} &= \left(\tfrac16,\tfrac16,\tfrac16,0,\tfrac16,0,\tfrac16,0,0,\tfrac16,0,0,0,0\right),\\
+\mathrm{TF}_{d_2} &= \left(\tfrac27,0,0,0,\tfrac17,\tfrac17,0,\tfrac17,\tfrac17,0,0,0,\tfrac17,0\right),\\
+\mathrm{TF}_{d_3} &= \left(0,\tfrac17,0,\tfrac17,0,\tfrac17,\tfrac17,0,0,\tfrac17,0,\tfrac17,\tfrac17,0\right),\\
+\mathrm{TF}_{d_4} &= \left(\tfrac17,0,\tfrac17,0,0,0,\tfrac17,\tfrac17,0,0,\tfrac17,\tfrac17,0,\tfrac17\right),\\
+\mathrm{TF}_{q}   &= \left(0,0,0,0,0,\tfrac13,\tfrac13,0,0,0,0,0,\tfrac13,0\right),
+\end{align*}
+где $\tfrac16\approx0.166667$, $\tfrac17\approx0.142857$, $\tfrac27\approx0.285714$,
+$\tfrac13\approx0.333333$.
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+tf_docs = np.array([term_frequency(tokenize(d), vocab) for d in docs5])
+tf_q = term_frequency(tokenize(q5), vocab)
+\end{lstlisting}
+Программные векторы сравнивались с точными дробями в одном порядке координат
+(таблица~\ref{tab:tf}).
+\begin{table}[htbp]
+\centering
+\caption{Сравнение векторов TF}
+\label{tab:tf}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+TF документов ($4\times14$) & дроби выше & совпадает & $0$ & $0$\\
+TF запроса ($14$) & дроби выше & совпадает & $0$ & $0$\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Векторы TF совпали с аналитическими точно. Повторяющееся слово «a» в $d_2$
+дало частоту $\frac27$, а знаменатель включает все токены документа.
+
+% ---------------------------------------------------------------------
+\subsection{Обратные документные частоты IDF}
+\taskhead{Аналитическое решение}
+$N=4$, $\mathrm{IDF}(t)=\ln\dfrac{N+1}{\mathrm{df}(t)+1}+1=\ln\dfrac{5}{\mathrm{df}(t)+1}+1$.
+Таблица присутствия слов в документах и значения IDF приведены в
+таблице~\ref{tab:idf}.
+\begin{table}[htbp]
+\centering
+\caption{Присутствие слов в документах, df и IDF}
+\label{tab:idf}
+\begin{tabular}{|l|cccc|c|l|l|}\hline
+Слово & $d_1$ & $d_2$ & $d_3$ & $d_4$ & df & IDF (точно) & IDF $\approx$\\\hline
+a           &1&1&0&1&3& $1+\ln\frac54$ & 1.223144\\
+and         &1&0&1&0&2& $1+\ln\frac53$ & 1.510826\\
+columns     &1&0&0&1&2& $1+\ln\frac53$ & 1.510826\\
+compare     &0&0&1&0&1& $1+\ln\frac52$ & 1.916291\\
+contains    &1&1&0&0&2& $1+\ln\frac53$ & 1.510826\\
+coordinates &0&1&1&0&2& $1+\ln\frac53$ & 1.510826\\
+matrix      &1&0&1&1&3& $1+\ln\frac54$ & 1.223144\\
+of          &0&1&0&1&2& $1+\ln\frac53$ & 1.510826\\
+point       &0&1&0&0&1& $1+\ln\frac52$ & 1.916291\\
+rows        &1&0&1&0&2& $1+\ln\frac53$ & 1.510826\\
+small       &0&0&0&1&1& $1+\ln\frac52$ & 1.916291\\
+students    &0&0&1&1&2& $1+\ln\frac53$ & 1.510826\\
+vector      &0&1&1&0&2& $1+\ln\frac53$ & 1.510826\\
+write       &0&0&0&1&1& $1+\ln\frac52$ & 1.916291\\\hline
+\end{tabular}
+\end{table}
+
+Использованы $\ln\frac54\approx0.223144$, $\ln\frac53\approx0.510826$,
+$\ln\frac52\approx0.916291$. В $d_2$ слово «a» встречается дважды, но в df
+учитывается один раз. Вектор документных частот:
+$\mathrm{df}=(3,2,2,1,2,2,3,2,1,2,1,2,2,1)$. Далее обозначим
+\[
+A=1+\ln\tfrac54\approx1.223144,\qquad B=1+\ln\tfrac53\approx1.510826,\qquad C=1+\ln\tfrac52\approx1.916291;
+\]
+тогда $\mathrm{IDF}=(A,B,B,C,B,B,A,B,C,B,C,B,B,C)$.
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+print(inverse_document_frequency(docs5, vocab))
+# [1.22314355 1.51082562 1.51082562 1.91629073 1.51082562 ...]
+\end{lstlisting}
+\begin{table}[htbp]
+\centering
+\caption{Сравнение векторов IDF}
+\label{tab:idfcmp}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+IDF ($14$) & таблица~\ref{tab:idf} & совпадает & $0$ & $0$\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Вектор IDF совпал с аналитическим (таблица~\ref{tab:idfcmp}); сравнение
+выполнено по неокруглённым значениям. Наибольший вес получили слова,
+встречающиеся только в одном документе.
+
+% ---------------------------------------------------------------------
+\subsection{Векторизация TF-IDF}
+\taskhead{Аналитическое решение}
+$x_{dj}=\mathrm{TF}(t_j,d)\cdot\mathrm{IDF}(t_j)$. Векторы в порядке словаря:
+\begin{align*}
+x_1 &= \tfrac16\,(A,\;B,\;B,\;0,\;B,\;0,\;A,\;0,\;0,\;B,\;0,\;0,\;0,\;0),\\
+x_2 &= \tfrac17\,(2A,\;0,\;0,\;0,\;B,\;B,\;0,\;B,\;C,\;0,\;0,\;0,\;B,\;0),\\
+x_3 &= \tfrac17\,(0,\;B,\;0,\;C,\;0,\;B,\;A,\;0,\;0,\;B,\;0,\;B,\;B,\;0),\\
+x_4 &= \tfrac17\,(A,\;0,\;B,\;0,\;0,\;0,\;A,\;B,\;0,\;0,\;C,\;B,\;0,\;C),\\
+q   &= \tfrac13\,(0,\;0,\;0,\;0,\;0,\;B,\;A,\;0,\;0,\;0,\;0,\;0,\;B,\;0).
+\end{align*}
+Приближённые значения весов:
+$\frac A6\approx0.203857$, $\frac B6\approx0.251804$,
+$\frac A7\approx0.174735$, $\frac{2A}7\approx0.349470$,
+$\frac B7\approx0.215832$, $\frac C7\approx0.273756$,
+$\frac A3\approx0.407715$, $\frac B3\approx0.503609$. Матрица TF-IDF:
+\[
+\resizebox{0.97\textwidth}{!}{$X\approx
+\begin{pmatrix}
+.2039&.2518&.2518&0&.2518&0&.2039&0&0&.2518&0&0&0&0\\
+.3495&0&0&0&.2158&.2158&0&.2158&.2738&0&0&0&.2158&0\\
+0&.2158&0&.2738&0&.2158&.1747&0&0&.2158&0&.2158&.2158&0\\
+.1747&0&.2158&0&0&0&.1747&.2158&0&0&.2738&.2158&0&.2738
+\end{pmatrix}$},
+\]
+\[
+q\approx(0,0,0,0,0,\;0.503609,\;0.407715,\;0,0,0,0,0,\;0.503609,\;0).
+\]
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+vocab, idf, X = tfidf_fit(docs5)
+Q = tfidf_transform([q5], vocab, idf)
+print(X.shape, Q.shape)  # (4, 14) (1, 14)
+\end{lstlisting}
+Размеры результатов соответствуют $(4,V)$ и $(1,V)$ при $V=14$.
+Сравнение приведено в таблице~\ref{tab:tfidf}.
+\begin{table}[htbp]
+\centering
+\caption{Сравнение матрицы TF-IDF и вектора запроса}
+\label{tab:tfidf}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+Матрица $X$ ($4\times14$) & см. выше & совпадает & $0$ & $0$\\
+Вектор $q$ ($1\times14$) & см. выше & совпадает & $0$ & $0$\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Матрица документов и вектор запроса совпали с аналитическими значениями.
+Словарь и IDF при преобразовании запроса не изменялись, нормировка не выполнялась.
+
+% ---------------------------------------------------------------------
+\subsection{Косинусная близость}
+\taskhead{Аналитическое решение}
+Для $a=(2,0,1)^T$, $b=(1,0,2)^T$:
+\[
+a^Tb=2\cdot1+0\cdot0+1\cdot2=4,\qquad
+\|a\|=\sqrt{4+0+1}=\sqrt5,\qquad \|b\|=\sqrt{1+0+4}=\sqrt5,
+\]
+\[
+\cos(a,b)=\frac{4}{\sqrt5\cdot\sqrt5}=\frac45=0.800000.
+\]
+Для пары $(2a,b)$: $2a=(4,0,2)^T$, $(2a)^Tb=8$, $\|2a\|=2\sqrt5$,
+\[
+\cos(2a,b)=\frac{8}{2\sqrt5\cdot\sqrt5}=\frac45.
+\]
+Множитель $2$ сокращается в числителе и знаменателе: косинус зависит только
+от направления векторов, а не от их длины. Для пары $(0,b)$ норма $\|0\|=0$,
+формула содержит деление на ноль; по соглашению функция возвращает $0$.
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+print(cosine_similarity(a5, b5))           # 0.7999999999999998
+print(cosine_similarity(2 * a5, b5))       # 0.7999999999999998
+print(cosine_similarity(np.zeros(3), b5))  # 0.0
+\end{lstlisting}
+\begin{table}[htbp]
+\centering
+\caption{Сравнение значений косинусной близости}
+\label{tab:cos}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+$\cos(a,b)$  & $4/5$ & $0.7999999999999998$ & $2.22\cdot10^{-16}$ & $2.78\cdot10^{-16}$\\
+$\cos(2a,b)$ & $4/5$ & $0.7999999999999998$ & $2.22\cdot10^{-16}$ & $2.78\cdot10^{-16}$\\
+$\cos(0,b)$  & $0$ & $0.0$ & $0$ & ---\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Вывод}
+Значения совпали с аналитическими с точностью до округления
+(таблица~\ref{tab:cos}); масштабирование вектора не изменило косинус,
+нулевой вектор обработан по соглашению.
+
+% ---------------------------------------------------------------------
+\subsection{Поиск и ранжирование документов}
+\taskhead{Аналитическое решение}
+Косинус не меняется при умножении вектора на положительное число, поэтому
+множители $\tfrac16,\tfrac17,\tfrac13$ можно отбросить и работать с векторами
+$x_i'=L_ix_i$ и $q'=3q$, у которого ненулевые координаты: coordinates --- $B$,
+matrix --- $A$, vector --- $B$.
+\[
+\|q'\|^2=A^2+2B^2=:Q\approx1.496080+2\cdot2.282594=6.061268.
+\]
+
+$d_1$: общее слово только matrix.
+$x_1'^Tq'=A^2$, $\|x_1'\|^2=2A^2+4B^2=2Q$:
+\[
+s_1=\frac{A^2}{\sqrt{Q\cdot2Q}}=\frac{A^2}{\sqrt2\,(A^2+2B^2)}
+=\frac{1.496080}{\sqrt2\cdot6.061268}\approx0.174533.
+\]
+$d_2$: общие слова coordinates и vector.
+$x_2'^Tq'=2B^2$, $\|x_2'\|^2=4A^2+4B^2+C^2\approx18.786867$:
+\[
+s_2=\frac{2B^2}{\sqrt{Q\,(4A^2+4B^2+C^2)}}=\frac{4.565188}{\sqrt{6.061268\cdot18.786867}}\approx0.427809.
+\]
+$d_3$: все три слова запроса.
+$x_3'^Tq'=A^2+2B^2=Q$, $\|x_3'\|^2=A^2+5B^2+C^2\approx16.581221$:
+\[
+s_3=\sqrt{\frac{A^2+2B^2}{A^2+5B^2+C^2}}=\sqrt{\frac{6.061268}{16.581221}}\approx0.604607.
+\]
+$d_4$: общее слово только matrix.
+$x_4'^Tq'=A^2$, $\|x_4'\|^2=2A^2+3B^2+2C^2\approx17.184283$:
+\[
+s_4=\frac{A^2}{\sqrt{Q\,(2A^2+3B^2+2C^2)}}=\frac{1.496080}{\sqrt{6.061268\cdot17.184283}}\approx0.146591.
+\]
+Порядок по убыванию: $s_3>s_2>s_1>s_4$, т.\,е. $d_3,d_2,d_1,d_4$
+(программные индексы $2,1,0,3$).
+
+\taskhead{Программный результат и сравнение}
+\begin{lstlisting}[style=commands]
+print(rank_documents(q5, X, vocab, idf, top_k=4))
+# [(2, 0.6046074637798529), (1, 0.4278088312348457),
+#  (0, 0.1745325183958412), (3, 0.14659103142157073)]
+\end{lstlisting}
+Оценки расположены в исходном порядке документов; ошибки вычислены по
+неокруглённым точным значениям (таблица~\ref{tab:rank}).
+\begin{table}[htbp]
+\centering
+\caption{Сравнение поисковых оценок}
+\label{tab:rank}
+\begin{tabular}{|l|r|r|r|r|}\hline
+Величина & Аналитически & Программа & Абс. ошибка & Отн. ошибка\\\hline
+$s_1$ & $0.174533$ & $0.1745325184$ & \multirow{4}{*}{$1.11\cdot10^{-16}$} & \multirow{4}{*}{$1.84\cdot10^{-16}$}\\
+$s_2$ & $0.427809$ & $0.4278088312$ & & \\
+$s_3$ & $0.604607$ & $0.6046074638$ & & \\
+$s_4$ & $0.146591$ & $0.1465910314$ & & \\\hline
+Порядок & $2,1,0,3$ & $2,1,0,3$ & \multicolumn{2}{c|}{совпадает}\\\hline
+\end{tabular}
+\end{table}
+
+\taskhead{Дополнительные эксперименты}
+\textit{1. Повтор слов запроса} («matrix vector coordinates matrix vector coordinates»).
+Счётчики удваиваются, длина тоже: $\mathrm{TF}=2/6=1/3$, вектор $q$ не меняется.
+Даже при пропорциональном изменении TF косинус не зависит от длины $q$.
+Результат программы совпал с исходным ранжированием.
+
+\textit{2. Запрос «zzzzunknown».} Слова нет в словаре, $\mathrm{TF}_q=0$,
+$q=0$, все оценки по соглашению равны $0$, документы упорядочены по
+возрастанию индексов: \texttt{[(0, 0.0), (1, 0.0), (2, 0.0), (3, 0.0)]}.
+
+\textit{3. Копия $d_1$ в корпусе} ($N=5$, $\mathrm{IDF}=\ln\frac{6}{\mathrm{df}+1}+1$).
+Документные частоты слов из $d_1$ выросли на 1: a, matrix: $3\to4$
+($\mathrm{IDF}=1+\ln\frac65\approx1.182322$); and, columns, contains, rows: $2\to3$
+($1+\ln\frac32\approx1.405465$). У остальных слов df не изменился, но вырос $N$,
+поэтому их IDF увеличился: coordinates, vector, of, students (df$=2$):
+$1+\ln2\approx1.693147$; compare, point, small, write (df$=1$):
+$1+\ln3\approx2.098612$. Результат поиска:
+\begin{lstlisting}[style=commands]
+[(2, 0.6233524199), (1, 0.4733713294), (0, 0.1600484547),
+ (4, 0.1600484547), (3, 0.1191132934)]
+\end{lstlisting}
+Оценки $s_1$ ($0.1745\to0.1600$) и $s_4$ ($0.1466\to0.1191$) уменьшились: оба
+документа совпадают с запросом только по matrix, вес которого упал.
+$s_2$ и $s_3$ выросли, т.\,к. vector и coordinates стали относительно более
+редкими. Копия $d_1$ (индекс 4) получила ту же оценку, что и $d_1$, и стоит
+после него по правилу «меньший индекс первым». Порядок $d_3,d_2,d_1,d_4$ сохранился.
+
+\textit{4. Поиск по корпусу \texttt{data/documents.json}} (24 документа).
+Первые три результата для каждого запроса приведены в таблице~\ref{tab:corpus}.
+\begin{table}[htbp]
+\centering
+\caption{Результаты поиска по готовому корпусу}
+\label{tab:corpus}
+\small
+\begin{tabular}{|c|c|c|p{10.5cm}|}\hline
+Запрос & Индекс & Оценка & Текст документа\\\hline
+\multirow{3}{*}{\shortstack{matrix\\vector}}
+ & 0 & 0.5153 & A matrix stores numbers in rows and columns, while a vector records the coordinates of one object. Students compare matrix and vector calculations to check their answers.\\\cline{2-4}
+ & 3 & 0.1853 & A basis provides a way to describe a vector using a fixed set of independent vectors. New coordinates describe the same vector in a different basis.\\\cline{2-4}
+ & 1 & 0.1620 & The determinant of a square matrix helps determine whether a system has a unique solution. Exchanging two rows changes the sign of the determinant.\\\hline
+\multirow{3}{*}{\shortstack{neural\\network}}
+ & 12 & 0.3865 & A neural network uses numerical weights to combine information from many input features. During training the network adjusts these weights using examples with known answers.\\\cline{2-4}
+ & 13 & 0.2746 & A neural network can classify a small image after its pixels have been arranged into a vector. The quality of its predictions depends on both the data and the model.\\\cline{2-4}
+ & 0 & 0.0000 & A matrix stores numbers in rows and columns, while a vector records the coordinates of one object. Students compare matrix and vector calculations to check their answers.\\\hline
+\multirow{3}{*}{cat}
+ & 16 & 0.3880 & A cat sleeps near the sunny window while a dog waits quietly beside the door. Later the cat follows a moving shadow across the kitchen floor.\\\cline{2-4}
+ & 17 & 0.3785 & A young cat watches small birds from a garden fence every morning. The birds collect seeds under a tree and fly away when the cat approaches.\\\cline{2-4}
+ & 0 & 0.0000 & A matrix stores numbers in rows and columns, while a vector records the coordinates of one object. Students compare matrix and vector calculations to check their answers.\\\hline
+\end{tabular}
+\end{table}
+
+«matrix vector»: документ 0 содержит оба слова запроса, каждое дважды, поэтому
+он заметно впереди. Документ 3 содержит только vector, документ 1 --- только
+matrix (один раз). Документ 3 выше документа 1, т.\,к. слово vector встречается
+в нём дважды (токен vectors --- другое слово, словоформы не объединяются).
+
+«neural network»: оба слова есть только в документах 12 и 13, оба про нейронные
+сети --- это релевантный результат. В документе 12 слово network встречается
+дважды, поэтому его оценка выше. У остальных документов оценка $0$, и третьим по
+правилу «меньший индекс первым» выводится документ 0, который к запросу
+отношения не имеет: \texttt{top\_k} результатов возвращается всегда.
+
+«cat»: слово встречается в документах 16 и 17 (по два раза). Для запроса из
+одного слова оценка равна доле веса cat в норме вектора документа; в документе 17
+больше других весомых слов (birds дважды, редкие garden, fence, seeds), поэтому
+его оценка чуть ниже. Третий результат --- снова документ 0 с нулевой оценкой.
+
+Итоги тестирования приведены в таблице~\ref{tab:tests}.
+
+\taskhead{Вывод}
+Аналитические и программные оценки совпали, абсолютная ошибка меньше $10^{-8}$,
+порядок документов после ранжирования одинаков. Наиболее релевантным оказался
+$d_3$ --- единственный документ, содержащий все три слова запроса. Поиск находит
+документы с общими словами запроса и упорядочивает их по весам TF-IDF; смысл и
+порядок слов не учитываются, а документы с нулевой оценкой следует считать
+нерелевантными.
+
+\taskhead{Проверка реализации}
+Таблица~\ref{tab:tests} содержит итог проверки реализации на всех группах тестов.
+\begin{table}[htbp]
+\centering
+\caption{Результаты тестирования}
+\label{tab:tests}
+\small
+\begin{tabular}{|l|p{8.2cm}|l|c|}\hline
+Задача & Команда запуска & Статус & Пройдено\\\hline
+Определитель & \texttt{python run.py unittest determinant} & Успешно & 4 из 4\\\hline
+Метод Крамера & \texttt{python run.py unittest cramer} & Успешно & 3 из 3\\\hline
+Смена базиса & \texttt{python run.py unittest coordinates} & Успешно & 3 из 3\\\hline
+Токенизация & \texttt{python run.py unittest tokenize} & Успешно & 1 из 1\\\hline
+TF & \texttt{python run.py unittest tf} & Успешно & 1 из 1\\\hline
+IDF & \texttt{python run.py unittest idf} & Успешно & 1 из 1\\\hline
+TF-IDF & \texttt{python run.py unittest tfidf} & Успешно & 2 из 2\\\hline
+Косинусная близость & \texttt{python run.py unittest cosine} & Успешно & 1 из 1\\\hline
+Поиск & \texttt{python run.py unittest search} & Успешно & 2 из 2\\\hline
+Раздел 3 целиком & \texttt{python run.py --part text} & Успешно & 8 из 8\\\hline
+\end{tabular}
+\end{table}
+
+\clearpage
+\endgroup
+\section*{Заключение по лабораторной работе}
+[Итоги разделов 1 и 2.]
+
+В разделе 3 все этапы TF-IDF и
+ранжирования совпали с ручным расчётом; расхождения не превышают
+$4\cdot10^{-15}$ и объясняются округлением чисел с плавающей точкой.
+
+В ходе работы обнаружено и устранено отступление от условия: в первой версии
+\texttt{cosine\_similarity} норма вычислялась через \texttt{numpy.linalg.norm},
+что запрещено; она заменена на $\sqrt{\sum a_j^2}$, вычисляемую через
+\texttt{np.sqrt} и \texttt{np.sum}. Функция \texttt{term\_frequency} приведена
+к возвращаемому типу \texttt{ndarray}.
+
+Сравнение с аналитическим ответом показывает ошибку относительно известного
+решения, а невязка $r=A\widehat x-b$ проверяет сами исходные уравнения и не
+требует знать точный ответ. [Роль подстановки контрольных точек в разделе 2.]
+
+Косинусный поиск по TF-IDF учитывает только совпадение слов и их веса: он не
+различает порядок слов («dog bites man» и «man bites dog» совпадают), не видит
+синонимов и разных словоформ (vector и vectors --- разные координаты) и не
+понимает смысла. Кроме того, функция всегда возвращает \texttt{top\_k}
+документов, включая документы с нулевой оценкой, которые к запросу не относятся.
+
+\section*{Источник исходных данных}
+Условие лабораторной работы, файл \texttt{main.tex}: вариант 5 в приложениях
+А.1--А.6. Корпус документов: \texttt{data/documents.json} из репозитория
+лабораторной работы.
+\end{document}
